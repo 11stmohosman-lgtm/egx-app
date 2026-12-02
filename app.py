@@ -95,7 +95,13 @@ def show_table(df, cols, height=600):
     fmt = {COLS_AR[c]: "{:.1f}" for c in cols if c in ("score", "score_change", "change", "upside_pct",
            "s_value_quality", "s_dividends", "s_technical", "s_liquidity_risk", "s_experts_news")}
     fmt.update({"السعر": "{:.2f}", "قيمة التداول اليومية": "{:,.0f}"})
+    for c in x.columns:
+        if c in fmt:
+            x[c] = pd.to_numeric(x[c], errors="coerce")
+    x = x.astype(object).where(x.notna(), None)
     sty = x.style.format({k: v for k, v in fmt.items() if k in x.columns}, na_rep="—")
+    sty = sty.format(lambda v: "—" if v is None else v,
+                     subset=[c for c in x.columns if c not in fmt])
     if "القرار" in x.columns:
         sty = sty.map(color_decision, subset=["القرار"])
     st.dataframe(sty, width="stretch", height=height, hide_index=True)

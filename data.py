@@ -81,6 +81,10 @@ def fetch_market() -> pd.DataFrame:
                 if c not in df.columns:
                     df[c] = np.nan
             df["name_ar"] = df["name"].map(AR_NAMES).fillna("")
+            missing = df["name_ar"] == ""
+            if missing.any():
+                ar = _arabic_names()
+                df.loc[missing, "name_ar"] = df.loc[missing, "name"].map(ar).fillna("")
             return df
         m = re.search(r'[Uu]nknown field[^"\']*["\']([^"\']+)["\']', r.text)
         if m and m.group(1) in cols:
@@ -88,6 +92,25 @@ def fetch_market() -> pd.DataFrame:
             continue
         r.raise_for_status()
     raise RuntimeError("تعذر جلب البيانات من TradingView")
+
+
+def _arabic_names() -> dict:
+    """أسماء الشركات بالعربي من TradingView (لو متاحة)."""
+    try:
+        payload = {
+            "filter": [{"left": "exchange", "operation": "equal", "right": "EGX"}],
+            "markets": ["egypt"], "symbols": {"query": {"types": []}, "tickers": []},
+            "options": {"lang": "ar"}, "columns": ["name", "description"], "range": [0, 600],
+        }
+        r = requests.post(TV_URL, json=payload, headers=TV_HEADERS, timeout=30)
+        out = {}
+        for row in (r.json().get("data") or []):
+            t, desc = row["d"][0], row["d"][1] or ""
+            if re.search(r"[؀-ۿ]", desc):
+                out[t] = desc
+        return out
+    except Exception:
+        return {}
 
 
 # ---------------------------------------------------------------- History
